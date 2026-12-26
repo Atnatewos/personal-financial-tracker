@@ -4,20 +4,23 @@
   "builds": [
     {
       "src": "apps/web/package.json",
-      "use": "@vercel/next"
+      "use": "@vercel/next",
+      "config": {
+        "zeroConfig": true
+      }
     },
     {
-      "src": "apps/api/src/vercel-entry.js",
+      "src": "apps/api/index.js",
       "use": "@vercel/node"
     }
   ],
   "routes": [
-    { "src": "/api/v1/(.*)", "dest": "/apps/api/src/vercel-entry.js" },
+    { "src": "/api/v1/(.*)", "dest": "/apps/api/index.js" },
     { "src": "/(.*)", "dest": "/apps/web/$1" }
   ],
   "headers": [
     {
-      "source": "/api/(.*)",
+      "source": "/api/v1/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-store" }
       ]
