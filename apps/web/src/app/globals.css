@@ -1,0 +1,46 @@
+/**
+ * Global stylesheet — imports design tokens, component classes, and Tailwind.
+ *
+ * IMPORTANT: CSS `@import` must appear BEFORE any other rules (including
+ * `@tailwind`), otherwise PostCSS ignores it and downstream files using
+ * `@layer components` fail.
+ */
+
+@import '../styles/tokens.css';
+@import '../styles/components.css';
+@import '../styles/responsive.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--transition-medium), color var(--transition-medium);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

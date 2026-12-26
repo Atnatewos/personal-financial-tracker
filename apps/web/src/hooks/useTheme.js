@@ -1,0 +1,12 @@
+/**
+ * useTheme — read / write the app theme.
+ */
+
+'use client';
+
+import { useContext } from 'react';
+import { ThemeContext } from '@/contexts/ThemeContext';
+
+export function useTheme() {
+  return useContext(ThemeContext);
+}

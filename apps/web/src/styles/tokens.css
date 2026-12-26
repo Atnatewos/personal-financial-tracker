@@ -1,0 +1,80 @@
+/**
+ * Design tokens — palette, typography, spacing, radii, shadows.
+ *
+ * Semantic layer on top of the raw palette (from packages/shared/src/config/theme.js).
+ * Components consume the semantic vars (`--color-surface`, `--color-text`) so
+ * theme switching is a single class toggle on `<html>` — no per-component
+ * `html:not(.dark) .bg-navy-800` override gymnastics.
+ *
+ * Dark theme = default. Light theme overrides via `html:not(.dark)`.
+ */
+
+:root {
+  /* ---- Raw palette (matches packages/shared/src/config/theme.js) ---- */
+  --palette-navy-950: #040B15;
+  --palette-navy-900: #071426;
+  --palette-navy-800: #0D213B;
+  --palette-navy-700: #142F52;
+  --palette-electric: #0088FF;
+  --palette-silver: #DCE3EA;
+  --palette-signal: #F25C05;
+  --palette-success: #10B981;
+  --palette-danger: #EF4444;
+  --palette-muted: #94A3B8;
+
+  /* ---- Semantic tokens (dark default) ---- */
+  --color-bg: var(--palette-navy-900);
+  --color-surface: var(--palette-navy-800);
+  --color-surface-2: var(--palette-navy-950);
+  --color-border: var(--palette-navy-700);
+  --color-text: var(--palette-silver);
+  --color-text-strong: #FFFFFF;
+  --color-text-muted: var(--palette-muted);
+  --color-accent: var(--palette-electric);
+  --color-success: var(--palette-success);
+  --color-warning: var(--palette-signal);
+  --color-danger: var(--palette-danger);
+
+  /* ---- Typography ---- */
+  --font-heading: 'Rajdhani', 'Segoe UI', sans-serif;
+  --font-body: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+
+  /* ---- Radii ---- */
+  --radius-card: 1.5rem;
+  --radius-pill: 9999px;
+
+  /* ---- Spacing scale (rem-based, mobile-first) ---- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* ---- Shadows ---- */
+  --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.45);
+  --shadow-glow-electric: 0 8px 24px -8px rgba(0, 136, 255, 0.45);
+  --shadow-glow-signal: 0 8px 24px -8px rgba(242, 92, 5, 0.45);
+
+  /* ---- Motion ---- */
+  --transition-fast: 150ms ease;
+  --transition-medium: 250ms ease;
+}
+
+/* ---- Light theme overrides ---- */
+html:not(.dark) {
+  --color-bg: #E2E8F0;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F1F5F9;
+  --color-border: #CBD5E1;
+  --color-text: #1E293B;
+  --color-text-strong: #0F172A;
+  --color-text-muted: #64748B;
+  --color-accent: var(--palette-electric);
+  --color-success: var(--palette-success);
+  --color-warning: var(--palette-signal);
+  --color-danger: var(--palette-danger);
+
+  --shadow-card: 0 6px 24px -12px rgba(15, 23, 42, 0.18);
+}

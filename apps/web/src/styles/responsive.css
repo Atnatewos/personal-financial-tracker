@@ -1,0 +1,26 @@
+/**
+ * Responsive adjustments.
+ *
+ * The app is mobile-first; almost all breakpoints are handled via Tailwind's
+ * `sm:` / `md:` prefixes inline. This file holds only global responsive tweaks
+ * that don't fit cleanly into a utility class.
+ */
+
+/* Prevent iOS Safari from zooming on focus of inputs with small text */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
