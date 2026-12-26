@@ -1,18 +1,20 @@
 /**
- * Babi Financials — API local entry point.
+ * @file apps/api/index.js
  *
- * Loads environment, builds the Express app, and starts the HTTP server.
- * On Vercel serverless, `src/app.js` is imported directly instead — this
- * file is only used for local development and traditional Node hosts.
+ * Vercel serverless entry point for the Express API.
+ *
+ * Vercel's @vercel/node runtime treats the default export of this file as the
+ * request handler. Express's `app` IS already a `(req, res)` handler — so
+ * exporting the built app is all that's needed.
+ *
+ * IMPORTANT: this file does NOT call `app.listen()`. Vercel owns the socket.
+ * For local dev, use `apps/api/src/server.js` (started by `npm run dev:api`).
  */
 
-// Load the monorepo-root .env for local development before any config module
-// reads process.env. Must be the very first import.
-require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
+require('dotenv').config({
+  path: require('path').resolve(__dirname, '../../../.env'),
+});
 
 const { createApp } = require('./src/app');
-const { startServer } = require('./src/server');
-const env = require('./src/config/env');
 
-const app = createApp();
-startServer(app, { port: env.api.port, host: env.api.host });
+module.exports = createApp();

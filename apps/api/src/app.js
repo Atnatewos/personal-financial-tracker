@@ -1,12 +1,11 @@
 /**
+ * @file apps/api/src/app.js
+ *
  * Express application factory.
  *
- * `createApp()` returns a fully configured Express instance with security
- * middleware, body parsing, cookie handling, rate limiting, and versioned
- * routes mounted under the configured base path.
- *
- * Kept free of `app.listen()` so it can be used both by the local server
- * (src/server.js) and by a serverless adapter.
+ * - Exports `createApp()` as a named export (used by `src/server.js` for local dev)
+ * - Also exports the built app as the default export — `@vercel/node` picks this
+ *   up when Vercel runs `apps/api/index.js` as a serverless function.
  */
 
 const express = require('express');
@@ -27,22 +26,16 @@ const { notFoundHandler } = require('./middleware/notFound.middleware');
 function createApp() {
   const app = express();
 
-  // Behind Vercel/other proxies: trust the first hop so req.ip and rate
-  // limiting behave correctly.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  // ---- Security headers ----
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
-      contentSecurityPolicy: false, // API only — CSP is the web app's concern
+      contentSecurityPolicy: false,
     })
   );
 
-  // ---- CORS ----
-  // In production the web app and API are same-origin through the proxy, but
-  // the explicit origin keeps local dev and direct API access working.
   app.use(
     cors({
       origin: env.api.corsOrigin,
@@ -51,12 +44,10 @@ function createApp() {
     })
   );
 
-  // ---- Body & cookies ----
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
 
-  // ---- Global rate limiting ----
   app.use(
     rateLimit({
       windowMs: env.rateLimit.windowMs,
@@ -66,10 +57,8 @@ function createApp() {
     })
   );
 
-  // ---- Routes ----
   app.use(env.api.basePath, routes);
 
-  // ---- 404 + error handling (must be last) ----
   app.use(notFoundHandler);
   app.use(errorHandler);
 
@@ -77,3 +66,11 @@ function createApp() {
 }
 
 module.exports = { createApp };
+
+// Also expose the built app as the default export for @vercel/node.
+// Vercel's serverless runtime imports the entry file (`apps/api/index.js`) and
+// uses its default export as the request handler.
+//
+// Note: `apps/api/src/server.js` (local dev) still calls `createApp()` and
+// `app.listen()` — nothing changes for local development.
+module.exports.default = createApp();
