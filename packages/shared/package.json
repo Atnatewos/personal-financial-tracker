@@ -2,7 +2,6 @@
   "name": "@babi/shared",
   "version": "1.0.0",
   "private": true,
-  "description": "Babi Financials — shared config, i18n, formatters and validators",
   "main": "index.js",
   "exports": {
     ".": "./index.js",

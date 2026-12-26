@@ -1,0 +1,43 @@
+# Vercel ignore — keep the deploy upload fast and secret-free
+
+# Dependencies (installed by Vercel's build step)
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+.next/
+out/
+dist/
+build/
+
+# Local env (real values come from Vercel dashboard env vars)
+.env
+.env.local
+.env.*.local
+
+# Test / dev artifacts
+cookies*.txt
+*_files.txt
+
+# Merge tool output
+tools/lists/
+
+# Docs / meta
+diagnostics/
+*.md
+!README.md
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Git
+.git/
+.gitignore
+
+# CI / tooling
+.github/
