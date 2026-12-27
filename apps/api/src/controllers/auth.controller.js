@@ -13,17 +13,25 @@
 const authService = require('../services/auth.service');
 const { ok } = require('../utils/response');
 const { SESSION_COOKIE_NAME } = require('../config/constants');
+const env = require('../config/env');
+
+/**
+ * Guard: if required env vars are missing, return 503 with the exact list.
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+function requireEnvReady(req, res, next) {
+  if (env.validation.ok) return next();
+  return res.status(503).json({
+    error: 'Server is missing required configuration',
+    code: 'CONFIG_INCOMPLETE',
+    missing: env.validation.missing,
+  });
+}
 
 /**
  * Build cookie options for the current request.
- *
- * `Secure` is enabled when the request arrived over HTTPS (either directly
- * or via Vercel/reverse-proxy `x-forwarded-proto: https`). This makes local
- * HTTP dev work while keeping production deployments HTTPS-only.
- *
- * `Domain` is deliberately omitted — the browser automatically scopes the
- * cookie to the exact host that served the response.
- *
  * @param {import('express').Request} req
  */
 function cookieOptions(req) {
@@ -88,6 +96,7 @@ async function updatePreferences(req, res) {
 }
 
 module.exports = {
+  requireEnvReady,
   register,
   login,
   session,

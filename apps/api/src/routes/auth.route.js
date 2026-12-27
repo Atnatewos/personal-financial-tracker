@@ -21,6 +21,10 @@ const controller = require('../controllers/auth.controller');
 
 const router = express.Router();
 
+// Every auth route refuses to run when required env vars are missing,
+// returning 503 with the exact list instead of an opaque 500.
+router.use(controller.requireEnvReady);
+
 router.post('/register', validate(validateRegister), asyncHandler(controller.register));
 router.post('/login', validate(validateLogin), asyncHandler(controller.login));
 router.post('/logout', asyncHandler(controller.logout));

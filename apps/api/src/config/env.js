@@ -5,6 +5,11 @@
  *
  * Every value the API reads from `process.env` is parsed and validated here.
  * Nothing outside this module should touch `process.env` directly.
+ *
+ * Production resilience: instead of throwing at module load when an env var
+ * is missing, we surface a clear diagnostic (logged once + exposed through
+ * `config.validation`) so the serverless function can still respond with a
+ * meaningful error instead of an opaque 500.
  */
 
 const path = require('path');
@@ -12,15 +17,18 @@ const path = require('path');
 // __dirname = apps/api/src/config → ../../../../ = repo root (babi-financials/)
 require('dotenv').config({ path: path.resolve(__dirname, '../../../../.env') });
 
+const missing = [];
+
 /**
- * Read a required env var; throw with a clear message when missing.
+ * Read a required env var; record it in `missing` instead of throwing.
  * @param {string} key
  * @returns {string}
  */
 function required(key) {
   const value = process.env[key];
   if (!value || value.trim() === '') {
-    throw new Error(`Missing required environment variable: ${key}`);
+    missing.push(key);
+    return '';
   }
   return value;
 }
@@ -37,7 +45,7 @@ function optional(key, fallback) {
 }
 
 /**
- * Parse an integer env var, throwing on NaN.
+ * Parse an integer env var. Falls back if unparseable and records a warning.
  * @param {string} key
  * @param {number} fallback
  * @returns {number}
@@ -46,7 +54,8 @@ function int(key, fallback) {
   const raw = optional(key, String(fallback));
   const parsed = Number.parseInt(raw, 10);
   if (Number.isNaN(parsed)) {
-    throw new Error(`Environment variable ${key} must be an integer, got "${raw}"`);
+    missing.push(`${key} (invalid integer: "${raw}")`);
+    return fallback;
   }
   return parsed;
 }
@@ -61,7 +70,8 @@ function bool(key, fallback) {
   const raw = optional(key, String(fallback)).toLowerCase();
   if (['true', '1', 'yes', 'on'].includes(raw)) return true;
   if (['false', '0', 'no', 'off'].includes(raw)) return false;
-  throw new Error(`Environment variable ${key} must be a boolean, got "${raw}"`);
+  missing.push(`${key} (invalid boolean: "${raw}")`);
+  return fallback;
 }
 
 const nodeEnv = optional('NODE_ENV', 'development');
@@ -75,9 +85,6 @@ const config = {
     port: int('API_PORT', 4000),
     host: optional('API_HOST', '0.0.0.0'),
     basePath: optional('API_BASE_PATH', '/api/v1'),
-    // Optional explicit CORS allowlist (comma-separated). When empty, the app
-    // auto-detects allowed origins from the incoming request (same-origin +
-    // RFC1918/vercel/localhost dev) — see apps/api/src/app.js.
     corsOrigins: optional('API_CORS_ORIGINS', '')
       .split(',')
       .map((s) => s.trim())
@@ -116,15 +123,27 @@ const config = {
   },
 
   seed: {
-    // Default PIN for the singleton user on first boot. Change immediately in
-    // Settings after first login.
     defaultPin: optional('APP_DEFAULT_PIN', '0000'),
+  },
+
+  /**
+   * Runtime config health — inspected by the health endpoint and the error
+   * middleware. Empty when everything is set correctly.
+   */
+  validation: {
+    missing: [...new Set(missing)],
+    ok: missing.length === 0,
   },
 };
 
-// Feature flag derived from config — never from process.env at call sites.
 config.cloudinary.enabled = Boolean(
   config.cloudinary.cloudName && config.cloudinary.apiKey && config.cloudinary.apiSecret
 );
+
+// Log once at module load if something is misconfigured (visible in Vercel logs).
+if (!config.validation.ok) {
+  // eslint-disable-next-line no-console
+  console.error('[babi-api] env validation failed:', config.validation.missing);
+}
 
 module.exports = config;

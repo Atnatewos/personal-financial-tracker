@@ -1,25 +1,38 @@
 /**
- * @file apps/api/src/middleware/auth.middleware.js
+ * @file apps/api/src/middleware/error.middleware.js
  *
- * Session auth middleware — unchanged, just documents that `req.userId` is
- * now a real multi-user id.
+ * Centralised error handler.
  */
 
-const { verifySession } = require('../utils/jwt');
-const { SESSION_COOKIE_NAME, ERROR_CODES } = require('../config/constants');
-const { httpError } = require('../utils/response');
+const { ERROR_CODES } = require('../config/constants');
+const env = require('../config/env');
 
-async function requireAuth(req, _res, next) {
-  try {
-    const token = req.cookies && req.cookies[SESSION_COOKIE_NAME];
-    if (!token) return next(httpError('Not signed in', ERROR_CODES.UNAUTHORIZED, 401));
-    const payload = await verifySession(token);
-    if (!payload) return next(httpError('Session expired', ERROR_CODES.UNAUTHORIZED, 401));
-    req.userId = Number(payload.sub);
-    return next();
-  } catch (error) {
-    return next(error);
+/**
+ * @param {Error & { status?: number, code?: string }} err
+ */
+function errorHandler(err, _req, res, _next) {
+  const status = err.status || 500;
+  const code = err.code || ERROR_CODES.INTERNAL_ERROR;
+
+  // Log full detail on the server for any 5xx
+  if (status >= 500) {
+    // eslint-disable-next-line no-console
+    console.error('[babi-api] request failed:', {
+      status,
+      code,
+      message: err.message,
+      stack: err.stack,
+    });
   }
+
+  // In production, hide internal 5xx messages unless they came from our own
+  // httpError (which set a specific code + status).
+  const message =
+    status >= 500 && env.isProduction && code === ERROR_CODES.INTERNAL_ERROR
+      ? 'Internal server error'
+      : err.message;
+
+  res.status(status).json({ error: message, code });
 }
 
-module.exports = { requireAuth };
+module.exports = { errorHandler };
