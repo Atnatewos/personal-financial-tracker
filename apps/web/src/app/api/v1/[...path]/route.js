@@ -1,23 +1,24 @@
 /**
  * @file apps/web/src/app/api/v1/[...path]/route.js
  *
- * Catch-all Next.js route that proxies `/api/v1/*` to the deployed Express API.
+ * Catch-all Next.js route that proxies `/api/v1/*` to the Express API.
  * Runs in the Next.js serverless runtime (Node.js, not Edge).
  *
- * Why this file exists:
- *   - The browser talks to the web origin only (one URL, one domain)
- *   - In production, requests to `/api/v1/*` are forwarded to the API project
- *     (`API_ORIGIN` env var — set in Vercel)
- *   - In development, `next.config.js` rewrites `/api/v1/*` to localhost:4000
- *     so this file isn't actually hit during `next dev` — it exists purely for
- *     production deployment
+ * Upstream resolution (auto-detect, no env required):
+ *   1. `API_ORIGIN` env var if set (explicit override for local prod testing)
+ *   2. Else, derive from the incoming request:
+ *        - On Vercel: `https://${VERCEL_URL}/api/v1`
+ *        - Else: `${proto}://${host}/api/v1` (self-proxy via vercel.json)
  *
- * The tricky parts (all handled below):
- *   - Cookie header must be re-injected (Web API Request strips it)
- *   - Set-Cookie headers must be appended individually (Headers drops duplicates)
- *   - Cookie Domain must be stripped so cookies attach to the web domain
- *   - Cookie Path must be rewritten to `/` so they're sent on every request
- *   - Body must be streamed for non-GET methods
+ * On Vercel, `vercel.json` routes `/api/v1/*` directly to the Express
+ * serverless function before this route is ever hit. This file exists for
+ * local prod testing (`next start`) and as a fallback if Vercel routing ever
+ * sends `/api/v1/*` through Next.
+ *
+ * Cookie handling:
+ *   - Preserves each Set-Cookie header independently
+ *   - Strips `Domain` so cookies bind to the web host serving the response
+ *   - Rewrites `Path=/api/v1/auth` → `Path=/` so cookies attach to every route
  */
 
 export const runtime = 'nodejs';
@@ -42,6 +43,27 @@ const RESPONSE_HEADERS_TO_REMOVE = [
 ];
 
 /**
+ * Resolve the upstream API base URL for the current request.
+ * @param {Request} request
+ * @returns {string}
+ */
+function resolveUpstreamOrigin(request) {
+  // 1. Explicit override (local prod testing, or custom deployments)
+  if (process.env.API_ORIGIN) {
+    return process.env.API_ORIGIN;
+  }
+
+  // 2. Vercel runtime — the deployment URL is available as VERCEL_URL
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+
+  // 3. Fall back to the request's own origin (self-proxy via vercel.json)
+  const url = new URL(request.url);
+  return url.origin;
+}
+
+/**
  * Forward an incoming request to the Express API.
  * @param {Request} request
  * @param {{ params: { path: string[] } }} context
@@ -49,11 +71,7 @@ const RESPONSE_HEADERS_TO_REMOVE = [
  */
 async function proxyRequest(request, context) {
   try {
-    const apiOrigin = process.env.API_ORIGIN;
-    if (!apiOrigin) {
-      throw new Error('API_ORIGIN is not configured');
-    }
-
+    const apiOrigin = resolveUpstreamOrigin(request);
     const apiBase = new URL(apiOrigin);
     if (!['https:', 'http:'].includes(apiBase.protocol)) {
       throw new Error('Invalid API origin protocol');
@@ -68,7 +86,7 @@ async function proxyRequest(request, context) {
       ? path.map((s) => encodeURIComponent(s))
       : [];
     const requestedPath = pathSegments.join('/');
-    const apiPrefix = apiBase.pathname.replace(/\/+$/, ''); // e.g. /api/v1
+    const apiPrefix = apiBase.pathname.replace(/\/+$/, '') || '/api/v1';
 
     const upstreamUrl = new URL(
       `${apiPrefix}/${requestedPath}${incomingUrl.search}`,
@@ -95,8 +113,6 @@ async function proxyRequest(request, context) {
     for (const h of RESPONSE_HEADERS_TO_REMOVE) responseHeaders.delete(h);
     responseHeaders.set('cache-control', 'no-store');
 
-    // Preserve each Set-Cookie header independently and strip Domain / rewrite
-    // Path so cookies attach to the web domain and are sent on every request.
     const setCookies =
       typeof upstreamResponse.headers.getSetCookie === 'function'
         ? upstreamResponse.headers.getSetCookie()

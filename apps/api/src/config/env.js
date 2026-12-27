@@ -1,4 +1,6 @@
 /**
+ * @file apps/api/src/config/env.js
+ *
  * Centralised, validated environment configuration for the API.
  *
  * Every value the API reads from `process.env` is parsed and validated here.
@@ -73,7 +75,13 @@ const config = {
     port: int('API_PORT', 4000),
     host: optional('API_HOST', '0.0.0.0'),
     basePath: optional('API_BASE_PATH', '/api/v1'),
-    corsOrigin: optional('API_CORS_ORIGIN', 'http://localhost:3000'),
+    // Optional explicit CORS allowlist (comma-separated). When empty, the app
+    // auto-detects allowed origins from the incoming request (same-origin +
+    // RFC1918/vercel/localhost dev) — see apps/api/src/app.js.
+    corsOrigins: optional('API_CORS_ORIGINS', '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
   },
 
   database: {

@@ -20,6 +20,73 @@ const { errorHandler } = require('./middleware/error.middleware');
 const { notFoundHandler } = require('./middleware/notFound.middleware');
 
 /**
+ * Dynamic CORS origin resolver.
+ *
+ * Works in two modes:
+ *   1. Explicit allowlist (env.api.corsOrigins) — if `API_CORS_ORIGINS` is set
+ *      (comma-separated), only those origins are allowed.
+ *   2. Auto-detect (default) — allows:
+ *        - Same-origin requests (browser Origin matches Host header)
+ *        - Subdomains of the deployment's own domain (*.vercel.app when the API
+ *          itself is hosted on *.vercel.app)
+ *        - Localhost / 127.0.0.1 / ::1 on any port (local development)
+ *
+ * This lets the app run on `babifinance.vercel.app`, preview URLs, custom
+ * domains, and localhost without changing any environment variables.
+ *
+ * @param {string | undefined} requestOrigin
+ * @param {import('express').Request} req
+ * @param {(err: Error | null, allow?: boolean) => void} callback
+ */
+function corsOriginResolver(requestOrigin, req, callback) {
+  // No Origin header (curl, server-to-server, same-origin GET without preflight)
+  if (!requestOrigin) return callback(null, true);
+
+  // 1. Explicit allowlist takes precedence when configured.
+  if (env.api.corsOrigins.length > 0) {
+    return callback(null, env.api.corsOrigins.includes(requestOrigin));
+  }
+
+  try {
+    const parsedOrigin = new URL(requestOrigin);
+    const hostHeader = req.headers.host || '';
+    const forwardedHost = (req.headers['x-forwarded-host'] || '').toString().split(',')[0].trim();
+
+    // 2. Same-origin: browser Origin matches the Host serving this request.
+    const requestHosts = [hostHeader, forwardedHost].filter(Boolean);
+    if (requestHosts.includes(parsedOrigin.host)) {
+      return callback(null, true);
+    }
+
+    // 3. Local development (any port on loopback)
+    if (
+      parsedOrigin.hostname === 'localhost' ||
+      parsedOrigin.hostname === '127.0.0.1' ||
+      parsedOrigin.hostname === '::1'
+    ) {
+      return callback(null, true);
+    }
+
+    // 4. Vercel deployments: allow sibling *.vercel.app origins when the API
+    //    itself is served from a vercel.app host.
+    if (
+      requestHosts.some((h) => h.endsWith('.vercel.app')) &&
+      parsedOrigin.hostname.endsWith('.vercel.app')
+    ) {
+      return callback(null, true);
+    }
+
+    // 5. Custom domain deployments: if the Host header is our own custom
+    //    domain (not vercel.app), allow only exact same-origin. Any other
+    //    third-party origin is rejected.
+    return callback(null, false);
+  } catch {
+    // Malformed Origin header — reject safely.
+    return callback(null, false);
+  }
+}
+
+/**
  * Build the Express application.
  * @returns {import('express').Express}
  */
@@ -38,7 +105,7 @@ function createApp() {
 
   app.use(
     cors({
-      origin: env.api.corsOrigin,
+      origin: corsOriginResolver,
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     })

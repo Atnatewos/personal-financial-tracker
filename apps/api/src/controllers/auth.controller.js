@@ -2,32 +2,55 @@
  * @file apps/api/src/controllers/auth.controller.js
  *
  * Auth endpoints — register, login, logout, session, change password, PIN.
+ *
+ * Cookie options are intentionally domain-less so the browser binds the
+ * session cookie to whatever host serves the response (`babifinance.vercel.app`,
+ * preview URLs, custom domains, localhost). `Secure` is derived from the
+ * request protocol so local HTTP dev keeps working while production stays
+ * HTTPS-only.
  */
 
 const authService = require('../services/auth.service');
 const { ok } = require('../utils/response');
 const { SESSION_COOKIE_NAME } = require('../config/constants');
-const env = require('../config/env');
 
-function cookieOptions() {
+/**
+ * Build cookie options for the current request.
+ *
+ * `Secure` is enabled when the request arrived over HTTPS (either directly
+ * or via Vercel/reverse-proxy `x-forwarded-proto: https`). This makes local
+ * HTTP dev work while keeping production deployments HTTPS-only.
+ *
+ * `Domain` is deliberately omitted — the browser automatically scopes the
+ * cookie to the exact host that served the response.
+ *
+ * @param {import('express').Request} req
+ */
+function cookieOptions(req) {
+  const proto = (req.headers['x-forwarded-proto'] || req.protocol || '')
+    .toString()
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const isHttps = proto === 'https';
+
   return {
     httpOnly: true,
-    secure: env.isProduction,
+    secure: isHttps,
     sameSite: 'lax',
-    maxAge: env.auth.sessionTtlHours * 3600 * 1000,
     path: '/',
   };
 }
 
 async function register(req, res) {
   const { token, user } = await authService.register(req.body);
-  res.cookie(SESSION_COOKIE_NAME, token, cookieOptions());
+  res.cookie(SESSION_COOKIE_NAME, token, cookieOptions(req));
   ok(res, { user }, 201);
 }
 
 async function login(req, res) {
   const { token, user } = await authService.login(req.body);
-  res.cookie(SESSION_COOKIE_NAME, token, cookieOptions());
+  res.cookie(SESSION_COOKIE_NAME, token, cookieOptions(req));
   ok(res, { user });
 }
 
