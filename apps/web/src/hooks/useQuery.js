@@ -3,19 +3,11 @@
  *
  * `useQuery` — data hook backed by `queryCache`.
  *
- * Contract:
- *   const { data, loading, error, refetch } = useQuery(key, fetcher);
- *
- *  - First mount with a warm cache: renders instantly, revalidates in
- *    background (SWR-style).
- *  - First mount with a cold cache: shows `loading: true` while fetching.
- *  - `key` is any string (typically the API URL). When it changes, the hook
- *    re-subscribes and fetches.
- *  - `fetcher` must be stable across renders (wrap in `useCallback` or lift
- *    to module scope). It is only re-invoked when `key` changes or `refetch`
- *    is called.
- *  - `options.enabled` — when false, the hook does nothing (useful for
- *    conditional fetches like the edit modal's form data).
+ * Hydration-safe: the very first render on the client returns `data: null`
+ * (matching the server, which cannot read IndexedDB), then a `useEffect`
+ * promotes the cached value into state. This avoids React's "initial UI
+ * does not match what was rendered on the server" error whenever IndexedDB
+ * hydrate populated the cache before the first paint.
  */
 
 'use client';
@@ -30,8 +22,12 @@ import * as cache from '@/lib/queryCache';
  */
 export function useQuery(key, fetcher, options = {}) {
   const { enabled = true } = options;
-  const [data, setData] = useState(() => (key ? cache.get(key)?.data ?? null : null));
-  const [loading, setLoading] = useState(false);
+
+  // Always start null — matches what the server renders (server has no
+  // IndexedDB and no network for this request). The cache value is promoted
+  // in useEffect below.
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(Boolean(key) && enabled);
   const [error, setError] = useState(null);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -62,11 +58,15 @@ export function useQuery(key, fetcher, options = {}) {
     }
   }, [key, enabled]);
 
+  // Hydrate from cache after mount — this is what keeps server/client
+  // markup identical during hydration. Runs only after React has finished
+  // attaching to the DOM.
   useEffect(() => {
     if (!key || !enabled) return;
     const cached = cache.get(key);
     if (cached) {
       setData(cached.data);
+      setLoading(false);
       if (!cache.isFresh(key)) run();
       return;
     }

@@ -2,13 +2,11 @@
  * @file apps/web/src/app/(app)/layout.jsx
  *
  * Authenticated app shell — responsive layout around every authenticated page.
- * ≥1024px → left Sidebar + Header; <1024px → Header + fixed BottomNav.
  *
- * Auth guard:
- *  - Renders the shell immediately when a cached user exists (from AuthContext's
- *    synchronous snapshot). No full-page skeleton flash on navigation.
- *  - Only shows the "boot" skeleton on a truly cold load with no snapshot.
- *  - Redirects to `/` when the session probe returns null.
+ * Hydration-safe: renders the same tree on server and client's first paint.
+ * AuthContext now starts with `user=null, loading=true` on both sides, so the
+ * guard branch `loading && !user → skeleton` is identical in SSR and hydration.
+ * Once AuthContext promotes the snapshot (post-paint), the shell renders.
  */
 
 'use client';
@@ -30,6 +28,7 @@ export default function AppLayout({ children }) {
     }
   }, [loading, user, router]);
 
+  // Server and first client render both hit this branch (user=null, loading=true).
   if (loading && !user) {
     return (
       <div className="app-shell">

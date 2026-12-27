@@ -3,17 +3,17 @@
  *
  * Auth state — session user + login/register/logout.
  *
- * Boot strategy (zero-flash):
- *  1. On first render, read the last-known user from localStorage **synchronously**
- *     so `loading` is never true on warm loads. The layout renders the shell
- *     immediately with cached identity.
- *  2. In the background, probe `/auth/session` to validate the cookie. If the
- *     server says the session is invalid, drop the user (and let the layout
- *     redirect to login).
- *  3. Offline: skip the probe entirely; trust the snapshot. Re-probe on the
- *     next `online` event.
- *  4. On logout, wipe the snapshot so a different account never sees the
- *     previous user's cached identity.
+ * Hydration-safe: `user` and `loading` start as `null` / `true` on both the
+ * server and the client's first render, matching what SSR produces. The
+ * localStorage snapshot is promoted to state inside `useEffect`, so the tree
+ * never diverges during hydration.
+ *
+ * Probe strategy:
+ *   - First render (server + client hydration): no user, loading=true.
+ *   - useEffect runs post-hydration:
+ *       * snapshot present → seed user, loading=false → background probe
+ *       * no snapshot → probe immediately (loading stays true until result)
+ *   - Offline: probe skipped, snapshot trusted; re-probe on `online`.
  */
 
 'use client';
@@ -48,22 +48,17 @@ function readSnapshot() {
 function writeSnapshot(user) {
   try {
     if (typeof window === 'undefined') return;
-    if (!user) {
-      window.localStorage.removeItem(SNAPSHOT_KEY);
-    } else {
-      window.localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ user }));
-    }
+    if (!user) window.localStorage.removeItem(SNAPSHOT_KEY);
+    else window.localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ user }));
   } catch {
     // localStorage may be unavailable in private mode; ignore.
   }
 }
 
 export function AuthProvider({ children }) {
-  // Synchronous warm-boot: read snapshot during initial render so `loading`
-  // is false whenever we have a cached identity. This is what eliminates the
-  // full-page skeleton flash on navigation.
-  const [user, setUser] = useState(() => readSnapshot());
-  const [loading, setLoading] = useState(() => readSnapshot() === null);
+  // Always start null / loading — matches SSR. Snapshot promoted in useEffect.
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
   const hydratedRef = useRef(false);
 
   const applyUser = useCallback((nextUser) => {
@@ -76,8 +71,6 @@ export function AuthProvider({ children }) {
       const res = await api.get(routes.api.auth.session);
       applyUser(res.data?.user || null);
     } catch {
-      // Network failures during the probe: keep the snapshot if we have one
-      // (offline boot), otherwise treat as logged out.
       const snapshot = readSnapshot();
       if (!snapshot) applyUser(null);
     } finally {
@@ -86,29 +79,30 @@ export function AuthProvider({ children }) {
   }, [applyUser]);
 
   useEffect(() => {
-    // Only run the boot probe once per mount.
     if (hydratedRef.current) return undefined;
     hydratedRef.current = true;
 
-    // Offline boot — trust the snapshot; the reconnect handler will re-probe.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const snapshot = readSnapshot();
-      if (snapshot) {
-        setLoading(false);
-        return undefined;
-      }
+    // Promote the snapshot to state BEFORE the network probe — instant
+    // identity on reload, matching the old synchronous warm-boot behaviour
+    // without breaking hydration (this runs after first paint).
+    const snapshot = readSnapshot();
+    if (snapshot) {
+      setUser(snapshot);
+      setLoading(false);
     }
 
-    // Background probe — never blocks first paint when a snapshot exists.
+    // Offline: trust the snapshot; skip network.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (snapshot) return undefined;
+    }
+
     refresh();
 
     const onOnline = () => {
       api
         .get(routes.api.auth.session)
         .then((res) => applyUser(res.data?.user || null))
-        .catch(() => {
-          // Server unreachable on reconnect — keep whatever we have.
-        });
+        .catch(() => {});
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
@@ -129,11 +123,7 @@ export function AuthProvider({ children }) {
   }, [applyUser]);
 
   const logout = useCallback(async () => {
-    try {
-      await api.post(routes.api.auth.logout);
-    } catch {
-      // clear local state regardless
-    }
+    try { await api.post(routes.api.auth.logout); } catch {}
     applyUser(null);
     setLoading(false);
   }, [applyUser]);

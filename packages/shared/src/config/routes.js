@@ -6,10 +6,11 @@
  * `routes.api.*` — no literal path strings in JSX/JS.
  */
 
+/**
+ * @file packages/shared/src/config/routes.js
+ */
+
 const routes = {
-  /**
-   * Web (browser-visible) routes.
-   */
   web: {
     root: '/',
     login: '/login',
@@ -22,11 +23,7 @@ const routes = {
     settings: '/settings',
   },
 
-  /**
-   * API paths under `/api/v1`. Used by the `api` fetch wrapper — the base
-   * path itself is prefixed by `env.apiBase`.
-   */
-api: {
+  api: {
     auth: {
       session: '/auth/session',
       login: '/auth/login',
@@ -44,15 +41,9 @@ api: {
     equb: '/equb',
     budgets: '/budgets',
     recurringBills: '/recurring-bills',
-    stats: {
-      monthly: '/stats/monthly',
-    },
-    export: {
-      csv: '/export/csv',
-    },
-    uploads: {
-      sign: '/uploads/sign',
-    },
+    stats: { monthly: '/stats/monthly' },
+    export: { csv: '/export/csv' },
+    uploads: { sign: '/uploads/sign' },
     health: '/health',
   },
 };

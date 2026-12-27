@@ -6,9 +6,6 @@ const { isPositiveAmount, isNonEmptyString } = require('@babi/shared/validators'
 const { appConfig } = require('@babi/shared/config');
 const { DEBT_TYPES } = require('../config/constants');
 
-/**
- * @param {any} body
- */
 function validateCreateDebt(body) {
   const errors = [];
   const person = typeof body.person === 'string' ? body.person.trim() : '';
@@ -35,9 +32,42 @@ function validateCreateDebt(body) {
     : { value: { person, type, amount, dueDate: dueDateIso, note } };
 }
 
-/**
- * @param {any} body
- */
+function validateUpdateDebt(body) {
+  const errors = [];
+  const patch = {};
+
+  if (body.person !== undefined) {
+    const person = typeof body.person === 'string' ? body.person.trim() : '';
+    if (!isNonEmptyString(person)) errors.push('Person name is required.');
+    else if (person.length > appConfig.limits.personNameMaxLength) errors.push('Name is too long.');
+    else patch.person = person;
+  }
+  if (body.type !== undefined) {
+    if (!Object.values(DEBT_TYPES).includes(body.type)) errors.push('Invalid debt type.');
+    else patch.type = body.type;
+  }
+  if (body.amount !== undefined) {
+    const amount = Number(body.amount);
+    if (!isPositiveAmount(amount)) errors.push('Amount must be positive.');
+    else patch.amount = amount;
+  }
+  if (body.dueDate !== undefined) {
+    if (body.dueDate === null || body.dueDate === '') patch.dueDate = null;
+    else {
+      const d = new Date(body.dueDate);
+      if (Number.isNaN(d.getTime())) errors.push('Invalid due date.');
+      else patch.dueDate = d.toISOString().slice(0, 10);
+    }
+  }
+  if (body.note !== undefined) {
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    if (note.length > appConfig.limits.noteMaxLength) errors.push('Note is too long.');
+    else patch.note = note;
+  }
+
+  return errors.length ? { errors } : { value: patch };
+}
+
 function validateDebtPayment(body) {
   const errors = [];
   const amount = Number(body.amount);
@@ -49,4 +79,4 @@ function validateDebtPayment(body) {
   return errors.length ? { errors } : { value: { amount, note } };
 }
 
-module.exports = { validateCreateDebt, validateDebtPayment };
+module.exports = { validateCreateDebt, validateUpdateDebt, validateDebtPayment };

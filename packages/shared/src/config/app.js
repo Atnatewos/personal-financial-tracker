@@ -1,9 +1,11 @@
 /**
  * @file packages/shared/src/config/app.js
  *
- * Application-level defaults shared by API and web. Every brand string,
- * limit, storage key, and route prefix that used to be hardcoded in
- * components lives here.
+ * Application-level defaults shared by API and web.
+ */
+
+/**
+ * @file packages/shared/src/config/app.js
  */
 
 const appConfig = {
@@ -37,54 +39,39 @@ const appConfig = {
     pinLength: 4,
     passwordMinLength: 8,
     passwordMaxLength: 128,
+
+    debtMaxOpen: 500,
+    equbMaxActive: 20,
+    equbTotalWeeksMax: 200,
+    equbNameMaxLength: 60,
+    equbWeeklyMin: 1,
+
+    // Group-mode additions
+    equbMaxMembers: 100,         // max members per group cycle
+    equbMemberNameMaxLength: 80,
+    equbMemberPhoneMaxLength: 30,
   },
 
-  /**
-   * Client-side query cache + offline read settings.
-   */
   cache: {
     staleTimeMs: 30_000,
     gcTimeMs: 24 * 60 * 60 * 1000,
     persistDebounceMs: 250,
   },
 
-  /**
-   * API retry settings for transient failures.
-   */
   api: {
     retryAttempts: 2,
     retryDelayMs: 250,
     retryOnCodes: ['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN'],
   },
 
-  /**
-   * Progressive Web App / service worker configuration.
-   *
-   * The service worker is hand-written (`public/sw.js`) — no `next-pwa`
-   * dependency. It implements three caching strategies keyed by URL pattern:
-   *  - `shell`:     cache-first, precached on install (app shell + fonts)
-   *  - `api`:       network-first with cache fallback (API responses)
-   *  - `assets`:    stale-while-revalidate (Next.js static chunks)
-   *
-   * `apiCacheMaxAgeMs` bounds how long an API response is considered fresh
-   * in the SW cache. The in-app `queryCache` (queryCache.js) is separate and
-   * has its own TTL — the SW cache is only consulted when the network fails.
-   */
   pwa: {
     swPath: '/sw.js',
     scope: '/',
     cachePrefix: 'babi',
     cacheVersion: 'v1',
     shellRoutes: [
-      '/',
-      '/login',
-      '/register',
-      '/home',
-      '/add',
-      '/history',
-      '/stats',
-      '/debts',
-      '/settings',
+      '/', '/login', '/register', '/home', '/add',
+      '/history', '/stats', '/debts', '/settings',
     ],
     offlineFallbackPath: '/offline',
     apiCacheMaxAgeMs: 24 * 60 * 60 * 1000,
