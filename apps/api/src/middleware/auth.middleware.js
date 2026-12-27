@@ -1,38 +1,38 @@
 /**
- * @file apps/api/src/middleware/error.middleware.js
+ * @file apps/api/src/middleware/auth.middleware.js
  *
- * Centralised error handler.
+ * Session auth middleware. Reads the `babi_session` cookie, verifies the JWT
+ * via jose, and attaches `req.userId` for downstream handlers.
+ *
+ * On any failure it forwards a `httpError` to the error middleware so the
+ * response shape stays consistent (`{ error, code }`).
  */
 
-const { ERROR_CODES } = require('../config/constants');
-const env = require('../config/env');
+const { verifySession } = require('../utils/jwt');
+const { SESSION_COOKIE_NAME, ERROR_CODES } = require('../config/constants');
+const { httpError } = require('../utils/response');
 
 /**
- * @param {Error & { status?: number, code?: string }} err
+ * Require an authenticated session. Sets `req.userId` on success.
+ * @param {import('express').Request} req
+ * @param {import('express').Response} _res
+ * @param {import('express').NextFunction} next
  */
-function errorHandler(err, _req, res, _next) {
-  const status = err.status || 500;
-  const code = err.code || ERROR_CODES.INTERNAL_ERROR;
-
-  // Log full detail on the server for any 5xx
-  if (status >= 500) {
-    // eslint-disable-next-line no-console
-    console.error('[babi-api] request failed:', {
-      status,
-      code,
-      message: err.message,
-      stack: err.stack,
-    });
+async function requireAuth(req, _res, next) {
+  try {
+    const token = req.cookies && req.cookies[SESSION_COOKIE_NAME];
+    if (!token) {
+      return next(httpError('Not signed in', ERROR_CODES.UNAUTHORIZED, 401));
+    }
+    const payload = await verifySession(token);
+    if (!payload) {
+      return next(httpError('Session expired', ERROR_CODES.UNAUTHORIZED, 401));
+    }
+    req.userId = Number(payload.sub);
+    return next();
+  } catch (error) {
+    return next(error);
   }
-
-  // In production, hide internal 5xx messages unless they came from our own
-  // httpError (which set a specific code + status).
-  const message =
-    status >= 500 && env.isProduction && code === ERROR_CODES.INTERNAL_ERROR
-      ? 'Internal server error'
-      : err.message;
-
-  res.status(status).json({ error: message, code });
 }
 
-module.exports = { errorHandler };
+module.exports = { requireAuth };
