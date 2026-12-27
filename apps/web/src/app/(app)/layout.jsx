@@ -1,9 +1,14 @@
 /**
  * @file apps/web/src/app/(app)/layout.jsx
  *
- * Authenticated app shell — the responsive layout around every authenticated page.
+ * Authenticated app shell — responsive layout around every authenticated page.
  * ≥1024px → left Sidebar + Header; <1024px → Header + fixed BottomNav.
- * Auth guard: redirects to `/` if no session.
+ *
+ * Auth guard:
+ *  - Renders the shell immediately when a cached user exists (from AuthContext's
+ *    synchronous snapshot). No full-page skeleton flash on navigation.
+ *  - Only shows the "boot" skeleton on a truly cold load with no snapshot.
+ *  - Redirects to `/` when the session probe returns null.
  */
 
 'use client';
@@ -25,8 +30,7 @@ export default function AppLayout({ children }) {
     }
   }, [loading, user, router]);
 
-  // While checking the session, show a full-height skeleton — no spinner.
-  if (loading) {
+  if (loading && !user) {
     return (
       <div className="app-shell">
         <div className="flex-1 p-6 space-y-4">

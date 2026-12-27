@@ -3,19 +3,22 @@
  *
  * Auth state — session user + login/register/logout.
  *
- * Offline behavior:
- *  - On mount, if `navigator.onLine === false`, skip the /auth/session probe
- *    and restore the last-known user from localStorage. This avoids a
- *    flash-to-login when the user opens the installed PWA on a plane.
- *  - On reconnect (`online` event), re-probe silently. If the session is
- *    invalid, the user is dropped to `/login` via the normal layout guard.
- *  - On logout, the snapshot is cleared so a different user can never see
- *    the previous user's cached identity.
+ * Boot strategy (zero-flash):
+ *  1. On first render, read the last-known user from localStorage **synchronously**
+ *     so `loading` is never true on warm loads. The layout renders the shell
+ *     immediately with cached identity.
+ *  2. In the background, probe `/auth/session` to validate the cookie. If the
+ *     server says the session is invalid, drop the user (and let the layout
+ *     redirect to login).
+ *  3. Offline: skip the probe entirely; trust the snapshot. Re-probe on the
+ *     next `online` event.
+ *  4. On logout, wipe the snapshot so a different account never sees the
+ *     previous user's cached identity.
  */
 
 'use client';
 
-import { createContext, useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { appConfig, routes } from '@babi/shared/config';
 
@@ -28,7 +31,6 @@ export const AuthContext = createContext({
   logout: async () => {},
 });
 
-/** localStorage snapshot key — read/write via this module only. */
 const SNAPSHOT_KEY = appConfig.storageKeys.authSnapshot;
 
 function readSnapshot() {
@@ -57,8 +59,12 @@ function writeSnapshot(user) {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // Synchronous warm-boot: read snapshot during initial render so `loading`
+  // is false whenever we have a cached identity. This is what eliminates the
+  // full-page skeleton flash on navigation.
+  const [user, setUser] = useState(() => readSnapshot());
+  const [loading, setLoading] = useState(() => readSnapshot() === null);
+  const hydratedRef = useRef(false);
 
   const applyUser = useCallback((nextUser) => {
     setUser(nextUser);
@@ -70,8 +76,8 @@ export function AuthProvider({ children }) {
       const res = await api.get(routes.api.auth.session);
       applyUser(res.data?.user || null);
     } catch {
-      // Network failures during the initial probe: keep the snapshot if we
-      // have one (offline boot), otherwise treat as logged out.
+      // Network failures during the probe: keep the snapshot if we have one
+      // (offline boot), otherwise treat as logged out.
       const snapshot = readSnapshot();
       if (!snapshot) applyUser(null);
     } finally {
@@ -80,20 +86,23 @@ export function AuthProvider({ children }) {
   }, [applyUser]);
 
   useEffect(() => {
-    // Offline boot — trust the last-known snapshot; the reconnect handler
-    // below will re-probe when the network returns.
+    // Only run the boot probe once per mount.
+    if (hydratedRef.current) return undefined;
+    hydratedRef.current = true;
+
+    // Offline boot — trust the snapshot; the reconnect handler will re-probe.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       const snapshot = readSnapshot();
       if (snapshot) {
-        setUser(snapshot);
         setLoading(false);
         return undefined;
       }
     }
+
+    // Background probe — never blocks first paint when a snapshot exists.
     refresh();
 
     const onOnline = () => {
-      // Network came back — re-validate the session silently.
       api
         .get(routes.api.auth.session)
         .then((res) => applyUser(res.data?.user || null))
@@ -108,12 +117,14 @@ export function AuthProvider({ children }) {
   const login = useCallback(async ({ email, phone, password }) => {
     const res = await api.post(routes.api.auth.login, { email, phone, password });
     applyUser(res.data?.user || null);
+    setLoading(false);
     return res;
   }, [applyUser]);
 
   const register = useCallback(async ({ name, email, phone, password }) => {
     const res = await api.post(routes.api.auth.register, { name, email, phone, password });
     applyUser(res.data?.user || null);
+    setLoading(false);
     return res;
   }, [applyUser]);
 
@@ -124,6 +135,7 @@ export function AuthProvider({ children }) {
       // clear local state regardless
     }
     applyUser(null);
+    setLoading(false);
   }, [applyUser]);
 
   return (
