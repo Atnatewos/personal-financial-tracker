@@ -1,51 +1,56 @@
 /**
  * @file apps/web/src/app/(app)/history/_HistoryClient.jsx
  *
- * History — search, filter pills, day-grouped timeline, delete, CSV export.
+ * History — search, filter pills, day-grouped timeline, edit + delete,
+ * CSV export. Cache-backed; deletes are optimistic.
  */
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Search, Download } from 'lucide-react';
-import { Pill, Skeleton, SkeletonRow, EmptyState, Modal, Button } from '@/components/ui';
+import { Pill, SkeletonRow, EmptyState, Modal } from '@/components/ui';
 import { TransactionRow } from '@/components/transaction/TransactionRow';
+import { EditTransactionModal } from '@/components/transaction/EditTransactionModal';
 import { useI18n } from '@/hooks/useI18n';
 import { useToast } from '@/hooks/useToast';
+import { useQuery } from '@/hooks/useQuery';
 import { api } from '@/lib/api';
 import { routes } from '@babi/shared/config';
 import { groupByDay } from '@babi/shared/formatters';
 
 const FILTERS = ['all', 'expense', 'income', 'transfer'];
+const KEY_WALLETS = routes.api.wallets;
+const KEY_CATEGORIES = routes.api.categories;
 
 export default function HistoryClient() {
   const { t } = useI18n();
   const { showToast } = useToast();
 
-  const [transactions, setTransactions] = useState(null);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
-  const [error, setError] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [editing, setEditing] = useState(null);
 
-  const load = useCallback(async () => {
-    try {
-      const qs = new URLSearchParams();
-      if (filter !== 'all') qs.set('type', filter);
-      if (query.trim()) qs.set('q', query.trim());
-      const url = `${routes.api.transactions}${qs.toString() ? `?${qs.toString()}` : ''}`;
-      const res = await api.get(url);
-      setTransactions(res.data || []);
-    } catch (err) {
-      setError(err.message || 'Failed to load history');
-    }
+  // Build the exact cache key for the current filter + search state.
+  const txKey = useMemo(() => {
+    const qs = new URLSearchParams();
+    if (filter !== 'all') qs.set('type', filter);
+    if (query.trim()) qs.set('q', query.trim());
+    const suffix = qs.toString();
+    return `${routes.api.transactions}${suffix ? `?${suffix}` : ''}`;
   }, [filter, query]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const txQ = useQuery(txKey, () => api.get(txKey));
+  const walletsQ = useQuery(KEY_WALLETS, () => api.get(KEY_WALLETS));
+  const catsQ = useQuery(KEY_CATEGORIES, () => api.get(KEY_CATEGORIES));
+
+  const transactions = txQ.data;
+  const wallets = walletsQ.data || [];
+  const categories = catsQ.data || [];
 
   const loading = transactions === null;
+  const error = txQ.error;
 
   const groups = useMemo(() => {
     if (!transactions) return [];
@@ -56,27 +61,35 @@ export default function HistoryClient() {
     );
   }, [transactions, t]);
 
-  async function handleDelete(tx) {
+  function handleEdit(tx) {
+    setEditing(tx);
+  }
+
+  function handleSaved() {
+    setEditing(null);
+    showToast('Transaction updated');
+  }
+
+  function handleDelete(tx) {
     setPendingDelete(tx);
   }
 
-  async function confirmDelete() {
+  const confirmDelete = useCallback(async () => {
     if (!pendingDelete) return;
+    const id = pendingDelete.id;
+    setPendingDelete(null);
     try {
-      await api.delete(`${routes.api.transactions}/${pendingDelete.id}`);
+      await api.delete(`${routes.api.transactions}/${id}`);
       showToast('Transaction deleted');
-      setPendingDelete(null);
-      load();
+      txQ.refetch();
     } catch (err) {
       showToast(err.message || 'Delete failed');
-      setPendingDelete(null);
     }
-  }
+  }, [pendingDelete, showToast, txQ]);
 
   async function handleExport() {
     try {
       const url = `${routes.api.export.csv}`;
-      // Trigger download via fetch → blob
       const res = await fetch(`/api/v1${url}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Export failed');
       const blob = await res.blob();
@@ -161,7 +174,13 @@ export default function HistoryClient() {
               </p>
               <div className="space-y-2.5">
                 {group.items.map((tx) => (
-                  <TransactionRow key={tx.id} tx={tx} onDelete={handleDelete} showDate />
+                  <TransactionRow
+                    key={tx.id}
+                    tx={tx}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    showDate
+                  />
                 ))}
               </div>
             </div>
@@ -171,7 +190,7 @@ export default function HistoryClient() {
 
       {error ? (
         <p className="text-xs text-center" style={{ color: 'var(--color-danger)' }}>
-          {error}
+          {error.message || 'Failed to load history'}
         </p>
       ) : null}
 
@@ -209,6 +228,16 @@ export default function HistoryClient() {
           {pendingDelete?.note || pendingDelete?.category_label || pendingDelete?.type}
         </p>
       </Modal>
+
+      {/* Edit modal */}
+      <EditTransactionModal
+        open={Boolean(editing)}
+        tx={editing}
+        wallets={wallets}
+        categories={categories}
+        onClose={() => setEditing(null)}
+        onSaved={handleSaved}
+      />
     </div>
   );
 }

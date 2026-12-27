@@ -1,4 +1,6 @@
 /**
+ * @file apps/api/src/validators/transaction.validator.js
+ *
  * Transaction input validators.
  *
  * Body shape:
@@ -10,15 +12,19 @@ const { appConfig } = require('@babi/shared/config');
 const { TRANSACTION_TYPES } = require('../config/constants');
 
 /**
+ * Validate a transaction payload. Shared by create and update — the shape
+ * rules are identical; only the service layer differs (insert vs reverse+reapply).
+ *
  * @param {any} body
+ * @returns {{ errors: string[] } | { value: object }}
  */
-function validateCreateTransaction(body) {
+function validateTransactionBody(body) {
   const errors = [];
   const type = body.type;
   const amount = Number(body.amount);
   const walletId = Number(body.walletId);
-  const toWalletId = body.toWalletId !== undefined ? Number(body.toWalletId) : null;
-  const categoryId = body.categoryId !== undefined ? Number(body.categoryId) : null;
+  const toWalletId = body.toWalletId !== undefined && body.toWalletId !== null ? Number(body.toWalletId) : null;
+  const categoryId = body.categoryId !== undefined && body.categoryId !== null ? Number(body.categoryId) : null;
   const note = typeof body.note === 'string' ? body.note.trim() : '';
   const occurredAt = body.occurredAt || null;
 
@@ -60,4 +66,20 @@ function validateCreateTransaction(body) {
       };
 }
 
-module.exports = { validateCreateTransaction };
+/**
+ * Create validator — same shape as update.
+ * @param {any} body
+ */
+function validateCreateTransaction(body) {
+  return validateTransactionBody(body);
+}
+
+/**
+ * Update validator — same shape as create.
+ * @param {any} body
+ */
+function validateUpdateTransaction(body) {
+  return validateTransactionBody(body);
+}
+
+module.exports = { validateCreateTransaction, validateUpdateTransaction };

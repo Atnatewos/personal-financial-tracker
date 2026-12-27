@@ -26,4 +26,7 @@ module.exports = {
   thisMonth: 'This month',
   lastMonth: 'Last month',
   customRange: 'Custom range',
+  offlinePill: 'Offline — showing cached data',
+  newVersionAvailable: 'A new version is available',
+  reload: 'Reload',
 };

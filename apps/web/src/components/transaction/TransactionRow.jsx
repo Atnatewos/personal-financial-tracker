@@ -2,13 +2,13 @@
  * @file apps/web/src/components/transaction/TransactionRow.jsx
  *
  * Transaction row — icon by type, note/label, meta line, amount.
- * Used by Home (recent) and History (timeline). Optional `onDelete` adds a
- * delete button. All strings/labels come from the API response.
+ * Used by Home (recent) and History (timeline). Optional `onEdit` / `onDelete`
+ * add action buttons. All strings/labels come from the API response.
  */
 
 'use client';
 
-import { ArrowDownLeft, ArrowUpRight, Repeat, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Repeat, Pencil, Trash2 } from 'lucide-react';
 import { formatSigned, formatTime } from '@babi/shared/formatters';
 
 const TYPE_ICON = {
@@ -23,7 +23,7 @@ const TYPE_COLOR = {
   transfer: 'var(--color-accent)',
 };
 
-export function TransactionRow({ tx, onDelete, showDate = false }) {
+export function TransactionRow({ tx, onEdit, onDelete, showDate = false }) {
   const Icon = TYPE_ICON[tx.type] || Repeat;
   const color = TYPE_COLOR[tx.type] || 'var(--color-text-muted)';
   const signed = tx.type === 'transfer' ? '' : tx.type === 'income' ? '+' : '-';
@@ -58,6 +58,20 @@ export function TransactionRow({ tx, onDelete, showDate = false }) {
           {signed}
           {formatSigned(tx.amount).replace(/^[+-]/, '')}
         </p>
+        {onEdit ? (
+          <button
+            type="button"
+            onClick={() => onEdit(tx)}
+            aria-label="Edit"
+            className="p-1.5 rounded-lg transition-colors"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              color: 'var(--color-text-muted)',
+            }}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        ) : null}
         {onDelete ? (
           <button
             type="button"

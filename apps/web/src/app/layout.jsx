@@ -10,11 +10,15 @@ import { ThemeProvider } from '@/contexts/ThemeContext';
 import { I18nProvider } from '@/contexts/I18nContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { QueryCacheBootstrap } from '@/lib/queryCacheBootstrap';
+import { OfflinePill } from '@/components/layout/OfflinePill';
+import { PwaRegistrar } from '@/components/PwaRegistrar';
 import { appConfig } from '@babi/shared/config';
 
 export const metadata = {
   title: appConfig.branding.fullTitle,
   description: appConfig.branding.tagline,
+  manifest: '/manifest.json',
 };
 
 const themeInitScript = `
@@ -48,7 +52,12 @@ export default function RootLayout({ children }) {
         <ThemeProvider>
           <I18nProvider>
             <ToastProvider>
-              <AuthProvider>{children}</AuthProvider>
+              <AuthProvider>
+                <QueryCacheBootstrap />
+                <PwaRegistrar />
+                {children}
+                <OfflinePill />
+              </AuthProvider>
             </ToastProvider>
           </I18nProvider>
         </ThemeProvider>

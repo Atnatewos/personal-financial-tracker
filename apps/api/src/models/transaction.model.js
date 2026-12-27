@@ -24,6 +24,39 @@ async function insert(client, data) {
   return rows[0];
 }
 
+/**
+ * Replace a transaction's mutable fields in-place. Used by the update
+ * service after the original wallet effects have been reversed.
+ * @param {import('pg').PoolClient} client
+ * @param {number} id
+ * @param {object} data
+ */
+async function updateById(client, id, data) {
+  const { rows } = await client.query(
+    `UPDATE transactions
+        SET type = $1,
+            amount = $2,
+            wallet_id = $3,
+            to_wallet_id = $4,
+            category_id = $5,
+            note = $6,
+            occurred_at = COALESCE($7::timestamptz, occurred_at)
+      WHERE id = $8
+      RETURNING *`,
+    [
+      data.type,
+      data.amount,
+      data.walletId,
+      data.toWalletId,
+      data.categoryId,
+      data.note,
+      data.occurredAt,
+      id,
+    ]
+  );
+  return rows[0];
+}
+
 async function list(userId, filters = {}) {
   const where = ['t.user_id = $1'];
   const params = [userId];
@@ -64,4 +97,4 @@ async function deleteById(client, id) {
   await client.query('DELETE FROM transactions WHERE id = $1', [id]);
 }
 
-module.exports = { insert, list, findById, deleteById };
+module.exports = { insert, updateById, list, findById, deleteById };

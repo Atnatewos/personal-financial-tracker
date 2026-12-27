@@ -1,55 +1,46 @@
 /**
  * @file apps/web/src/app/(app)/debts/_DebtsClient.jsx
  *
- * Debts & Equb — tabbed screen:
- *   Debts tab: totals (owed to me / I owe), debt list with partial payment,
- *              Add Debt modal.
- *   Equb tab:  active cycle progress + record payment (via EqubProgress).
+ * Debts & Equb — tabbed screen. Cache-backed; `onChanged` callbacks now
+ * invalidate the relevant keys so a partial payment updates every screen
+ * that shows the same data.
  */
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Plus } from 'lucide-react';
 import { Tabs, Skeleton, SkeletonRow, EmptyState, Card } from '@/components/ui';
 import { DebtRow } from '@/components/debt/DebtRow';
 import { AddDebtForm } from '@/components/debt/AddDebtForm';
 import { EqubProgress } from '@/components/equb/EqubProgress';
 import { useI18n } from '@/hooks/useI18n';
+import { useQuery } from '@/hooks/useQuery';
 import { api } from '@/lib/api';
+import * as cache from '@/lib/queryCache';
 import { routes } from '@babi/shared/config';
 import { formatAmount } from '@babi/shared/formatters';
+
+const KEY_DEBTS = routes.api.debts;
+const KEY_EQUP = routes.api.equb;
+const KEY_WALLETS = routes.api.wallets;
 
 export default function DebtsClient() {
   const { t } = useI18n();
 
   const [tab, setTab] = useState('debts');
-  const [debts, setDebts] = useState(null);
-  const [equb, setEqub] = useState(null);
-  const [wallets, setWallets] = useState([]);
   const [addOpen, setAddOpen] = useState(false);
-  const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    try {
-      const [d, e, w] = await Promise.all([
-        api.get(routes.api.debts),
-        api.get(routes.api.equb),
-        api.get(routes.api.wallets),
-      ]);
-      setDebts(d.data || []);
-      setEqub(e.data || []);
-      setWallets(w.data || []);
-    } catch (err) {
-      setError(err.message || 'Failed to load');
-    }
-  }, []);
+  const debtsQ = useQuery(KEY_DEBTS, () => api.get(KEY_DEBTS));
+  const equbQ = useQuery(KEY_EQUP, () => api.get(KEY_EQUP));
+  const walletsQ = useQuery(KEY_WALLETS, () => api.get(KEY_WALLETS));
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const debts = debtsQ.data;
+  const equb = equbQ.data;
+  const wallets = walletsQ.data || [];
 
   const loading = debts === null || equb === null;
+  const error = debtsQ.error || equbQ.error || walletsQ.error;
 
   const owedToMe = debts
     ? debts
@@ -61,6 +52,14 @@ export default function DebtsClient() {
         .filter((d) => d.type === 'owed')
         .reduce((s, d) => s + (Number(d.amount) - Number(d.paid)), 0)
     : 0;
+
+  // After a mutation, invalidate the keys the server may have changed.
+  const onChanged = useCallback(() => {
+    cache.invalidate(KEY_DEBTS);
+    cache.invalidate(KEY_WALLETS);
+    cache.invalidate(routes.api.transactions);
+    cache.invalidate(routes.api.stats.monthly);
+  }, []);
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
@@ -125,7 +124,7 @@ export default function DebtsClient() {
             ) : debts.length === 0 ? (
               <EmptyState title={t('noDebts')} hint={t('noDebtsHint')} />
             ) : (
-              debts.map((d) => <DebtRow key={d.id} debt={d} onChanged={load} />)
+              debts.map((d) => <DebtRow key={d.id} debt={d} onChanged={onChanged} />)
             )}
           </div>
         </>
@@ -137,7 +136,7 @@ export default function DebtsClient() {
             <EmptyState title={t('noActiveCycle')} />
           ) : (
             equb.map((c) => (
-              <EqubProgress key={c.id} cycle={c} wallets={wallets} onPaid={load} />
+              <EqubProgress key={c.id} cycle={c} wallets={wallets} onPaid={onChanged} />
             ))
           )}
         </div>
@@ -145,11 +144,11 @@ export default function DebtsClient() {
 
       {error ? (
         <p className="text-xs text-center" style={{ color: 'var(--color-danger)' }}>
-          {error}
+          {error.message || 'Failed to load'}
         </p>
       ) : null}
 
-      <AddDebtForm open={addOpen} onClose={() => setAddOpen(false)} onCreated={load} />
+      <AddDebtForm open={addOpen} onClose={() => setAddOpen(false)} onCreated={onChanged} />
     </div>
   );
 }

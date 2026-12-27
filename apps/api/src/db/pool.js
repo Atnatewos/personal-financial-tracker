@@ -1,4 +1,6 @@
 /**
+ * @file apps/api/src/db/pool.js
+ *
  * PostgreSQL connection pool and query helpers.
  *
  * Every query in the API goes through `query()` or `withTransaction()`.
@@ -6,6 +8,15 @@
  * - `withTransaction(fn)`      — BEGIN / COMMIT / ROLLBACK wrapper
  *
  * No raw string interpolation anywhere. Callers pass values as `params`.
+ *
+ * Reliability notes:
+ *  - `keepAlive: true` + `keepAliveInitialDelayMillis` keeps the TCP socket
+ *    alive so Neon (which closes idle connections) doesn't drop it mid-idle.
+ *  - `query()` retries once on ECONNRESET — Neon occasionally terminates
+ *    the server-side connection, which surfaces as ECONNRESET on the next
+ *    query. Re-running the same parameterized query on a fresh connection
+ *    is safe for reads and for our idempotent writes (all writes are either
+ *    new rows or updates inside their own transaction).
  */
 
 const { Pool, types } = require('pg');
@@ -22,6 +33,8 @@ const pool = new Pool({
   max: env.database.poolMax,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
   application_name: 'babi-financials-api',
 });
 
@@ -32,13 +45,32 @@ pool.on('error', (err) => {
 });
 
 /**
- * Execute a parameterized SQL query.
+ * Is this error a transient connection reset from the server side?
+ * @param {any} err
+ * @returns {boolean}
+ */
+function isConnectionReset(err) {
+  return Boolean(err && err.code === 'ECONNRESET');
+}
+
+/**
+ * Execute a parameterized SQL query. Retries once on ECONNRESET — Neon
+ * occasionally closes idle connections server-side, and the very next query
+ * on that socket fails. Re-running on a fresh connection is safe here
+ * because every caller uses parameterized SQL and none of them rely on
+ * implicit transaction state across multiple `query()` calls.
+ *
  * @param {string} text SQL with $1, $2 placeholders
  * @param {unknown[]} [params]
  * @returns {Promise<import('pg').QueryResult>}
  */
 async function query(text, params = []) {
-  return pool.query(text, params);
+  try {
+    return await pool.query(text, params);
+  } catch (err) {
+    if (!isConnectionReset(err)) throw err;
+    return pool.query(text, params);
+  }
 }
 
 /**

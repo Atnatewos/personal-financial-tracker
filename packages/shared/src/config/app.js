@@ -14,25 +14,19 @@ const appConfig = {
   defaultTimezone: 'Africa/Addis_Ababa',
   allowOverdraft: false,
 
-  /**
-   * Brand strings rendered in headers, auth pages, and page metadata.
-   * Update these once and they flow through the whole app.
-   */
   branding: {
-    mark: 'B',                    // single-letter logo mark
-    title: 'BABI',                // main title (first line)
-    titleAccent: 'FINANCIALS',    // accent segment (second half)
+    mark: 'B',
+    title: 'BABI',
+    titleAccent: 'FINANCIALS',
     tagline: 'Personal Money Flow',
     fullTitle: 'Babi Financials - Personal Money Flow',
   },
 
-  /**
-   * localStorage keys. Kept in one place so a future migration can bump
-   * the version prefix (e.g. `v2`).
-   */
   storageKeys: {
     theme: 'babi_theme',
     lang: 'babi_lang',
+    queryCache: 'babi_query_cache_v1',
+    authSnapshot: 'babi_auth_snapshot_v1',
   },
 
   limits: {
@@ -45,9 +39,62 @@ const appConfig = {
     passwordMaxLength: 128,
   },
 
+  /**
+   * Client-side query cache + offline read settings.
+   */
+  cache: {
+    staleTimeMs: 30_000,
+    gcTimeMs: 24 * 60 * 60 * 1000,
+    persistDebounceMs: 250,
+  },
+
+  /**
+   * API retry settings for transient failures.
+   */
+  api: {
+    retryAttempts: 2,
+    retryDelayMs: 250,
+    retryOnCodes: ['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN'],
+  },
+
+  /**
+   * Progressive Web App / service worker configuration.
+   *
+   * The service worker is hand-written (`public/sw.js`) — no `next-pwa`
+   * dependency. It implements three caching strategies keyed by URL pattern:
+   *  - `shell`:     cache-first, precached on install (app shell + fonts)
+   *  - `api`:       network-first with cache fallback (API responses)
+   *  - `assets`:    stale-while-revalidate (Next.js static chunks)
+   *
+   * `apiCacheMaxAgeMs` bounds how long an API response is considered fresh
+   * in the SW cache. The in-app `queryCache` (queryCache.js) is separate and
+   * has its own TTL — the SW cache is only consulted when the network fails.
+   */
+  pwa: {
+    swPath: '/sw.js',
+    scope: '/',
+    cachePrefix: 'babi',
+    cacheVersion: 'v1',
+    shellRoutes: [
+      '/',
+      '/login',
+      '/register',
+      '/home',
+      '/add',
+      '/history',
+      '/stats',
+      '/debts',
+      '/settings',
+    ],
+    offlineFallbackPath: '/offline',
+    apiCacheMaxAgeMs: 24 * 60 * 60 * 1000,
+    updateCheckMs: 60 * 60 * 1000,
+  },
+
   features: {
     receipts: false,
     pwaInstall: true,
+    offlineRead: true,
   },
 };
 

@@ -26,4 +26,7 @@ module.exports = {
   thisMonth: 'የዚህ ወር',
   lastMonth: 'ያለፈው ወር',
   customRange: 'ብጁ ክልል',
+  offlinePill: 'ከመስመር ውጭ — የተቀመጠ መረጃ በማሳየት ላይ',
+  newVersionAvailable: 'አዲስ ስሪት ይገኛል',
+  reload: 'እንደገና ጫን',
 };

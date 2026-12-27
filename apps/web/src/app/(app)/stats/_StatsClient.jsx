@@ -2,35 +2,24 @@
  * @file apps/web/src/app/(app)/stats/_StatsClient.jsx
  *
  * Analytics & Budgets — monthly net cashflow card + per-category budget bars.
+ * Cache-backed; the heavy per-category data is only fetched once per month.
  */
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
 import { Skeleton, EmptyState, Card } from '@/components/ui';
 import { BudgetBar } from '@/components/stats/BudgetBar';
 import { useI18n } from '@/hooks/useI18n';
+import { useQuery } from '@/hooks/useQuery';
 import { api } from '@/lib/api';
 import { routes } from '@babi/shared/config';
 import { formatAmount } from '@babi/shared/formatters';
 
+const KEY_STATS = routes.api.stats.monthly;
+
 export default function StatsClient() {
   const { t } = useI18n();
-  const [stats, setStats] = useState(null);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const res = await api.get(routes.api.stats.monthly);
-      setStats(res.data);
-    } catch (err) {
-      setError(err.message || 'Failed to load stats');
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { data: stats, error } = useQuery(KEY_STATS, () => api.get(KEY_STATS));
 
   const loading = stats === null;
 
@@ -40,7 +29,6 @@ export default function StatsClient() {
         {t('statsTitle')}
       </h2>
 
-      {/* Net cashflow card */}
       {loading ? (
         <Skeleton className="h-40 rounded-3xl" />
       ) : (
@@ -80,7 +68,6 @@ export default function StatsClient() {
         </Card>
       )}
 
-      {/* Budgets */}
       <div className="space-y-3">
         <h3
           className="font-heading font-bold text-base uppercase tracking-wide"
@@ -106,7 +93,7 @@ export default function StatsClient() {
 
       {error ? (
         <p className="text-xs text-center" style={{ color: 'var(--color-danger)' }}>
-          {error}
+          {error.message || 'Failed to load stats'}
         </p>
       ) : null}
     </div>

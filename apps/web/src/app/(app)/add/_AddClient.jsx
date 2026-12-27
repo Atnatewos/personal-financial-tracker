@@ -2,8 +2,9 @@
  * @file apps/web/src/app/(app)/add/_AddClient.jsx
  *
  * Add Transaction — type toggle, amount, category grid, wallet picker,
- * note, submit. Pre-fills `type` from ?type=… query (from quick-action links).
- * On submit, POSTs to /transactions and redirects to /home.
+ * note, submit. Wallet + category lists come from the cache (already warm
+ * after Home), so the form paints instantly. On submit, invalidates every
+ * cache key the new transaction touches before navigating home.
  */
 
 'use client';
@@ -16,9 +17,14 @@ import { CategoryGrid } from '@/components/transaction/CategoryGrid';
 import { WalletPicker } from '@/components/transaction/WalletPicker';
 import { useI18n } from '@/hooks/useI18n';
 import { useToast } from '@/hooks/useToast';
+import { useQuery } from '@/hooks/useQuery';
 import { api } from '@/lib/api';
+import * as cache from '@/lib/queryCache';
 import { appConfig, routes } from '@babi/shared/config';
 import { isPositiveAmount } from '@babi/shared/validators';
+
+const KEY_WALLETS = routes.api.wallets;
+const KEY_CATEGORIES = routes.api.categories;
 
 export default function AddClient() {
   const router = useRouter();
@@ -36,24 +42,22 @@ export default function AddClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const [wallets, setWallets] = useState(null);
-  const [categories, setCategories] = useState(null);
+  const walletsQ = useQuery(KEY_WALLETS, () => api.get(KEY_WALLETS));
+  const catsQ = useQuery(KEY_CATEGORIES, () => api.get(KEY_CATEGORIES));
 
-  // Load wallets + categories once
+  const wallets = walletsQ.data;
+  const categories = catsQ.data;
+  const loadError = walletsQ.error || catsQ.error;
+
+  // Seed the default wallet + destination once the lists arrive.
   useEffect(() => {
-    Promise.all([api.get(routes.api.wallets), api.get(routes.api.categories)])
-      .then(([w, c]) => {
-        setWallets(w.data || []);
-        setCategories(c.data || []);
-        if ((w.data || [])[0]) {
-          setWalletId(w.data[0].id);
-          setToWalletId(w.data[1]?.id || null);
-        }
-      })
-      .catch((err) => setError(err.message || 'Failed to load form data'));
-  }, []);
+    if (!wallets) return;
+    if (walletId === null && wallets[0]) setWalletId(wallets[0].id);
+    if (toWalletId === null && wallets[1]) setToWalletId(wallets[1].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallets]);
 
-  // When type changes, reset category to first of the right kind
+  // Reset category to the first of the right kind whenever the type changes.
   useEffect(() => {
     if (!categories) return;
     const kind = type === 'income' ? 'income' : 'expense';
@@ -91,6 +95,14 @@ export default function AddClient() {
         note: note.trim().slice(0, appConfig.limits.noteMaxLength),
       };
       await api.post(routes.api.transactions, payload);
+
+      // The new transaction touches every screen that reads transactions,
+      // wallets, stats, or budgets — invalidate all of them once.
+      cache.invalidate(routes.api.transactions);
+      cache.invalidate(routes.api.wallets);
+      cache.invalidate(routes.api.stats.monthly);
+      cache.invalidate(routes.api.budgets);
+
       const savedKey = type === 'income' ? 'savedIncome' : type === 'expense' ? 'savedExpense' : 'savedTransfer';
       showToast(t(savedKey));
       router.replace(routes.web.home);
@@ -190,9 +202,9 @@ export default function AddClient() {
         maxLength={appConfig.limits.noteMaxLength}
       />
 
-      {error ? (
+      {error || loadError ? (
         <p className="text-xs text-center" style={{ color: 'var(--color-danger)' }}>
-          {error}
+          {error || loadError.message || 'Failed to load form data'}
         </p>
       ) : null}
 

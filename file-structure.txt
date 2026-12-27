@@ -1,0 +1,273 @@
+.
+|-- .env
+|-- .env.example
+|-- .gitignore
+|-- .npmrc
+|-- .vercelignore
+|-- README.md
+|-- apps
+|   |-- api
+|   |   |-- .env.example
+|   |   |-- index.js
+|   |   |-- package.json
+|   |   |-- scripts
+|   |   |   |-- migrate.js
+|   |   |   |-- reset-db.js
+|   |   |   `-- seed.js
+|   |   `-- src
+|   |       |-- app.js
+|   |       |-- config
+|   |       |   |-- constants.js
+|   |       |   `-- env.js
+|   |       |-- controllers
+|   |       |   |-- auth.controller.js
+|   |       |   |-- budgets.controller.js
+|   |       |   |-- categories.controller.js
+|   |       |   |-- debts.controller.js
+|   |       |   |-- equb.controller.js
+|   |       |   |-- export.controller.js
+|   |       |   |-- health.controller.js
+|   |       |   |-- recurringBills.controller.js
+|   |       |   |-- stats.controller.js
+|   |       |   |-- transactions.controller.js
+|   |       |   |-- uploads.controller.js
+|   |       |   `-- wallets.controller.js
+|   |       |-- db
+|   |       |   |-- migrate.js
+|   |       |   |-- migrations
+|   |       |   |   |-- 001_users.sql
+|   |       |   |   |-- 002_wallets.sql
+|   |       |   |   |-- 003_categories.sql
+|   |       |   |   |-- 004_transactions.sql
+|   |       |   |   |-- 005_debts.sql
+|   |       |   |   |-- 006_equb.sql
+|   |       |   |   |-- 007_budgets.sql
+|   |       |   |   |-- 008_recurring_bills.sql
+|   |       |   |   |-- 009_indexes.sql
+|   |       |   |   |-- 010_wallet_name_unique.sql
+|   |       |   |   |-- 011_multi_user.sql
+|   |       |   |   |-- 012_pin_hash_nullable.sql
+|   |       |   |   `-- 013_users_id_serial.sql
+|   |       |   |-- pool.js
+|   |       |   |-- seed.js
+|   |       |   `-- seed.sql
+|   |       |-- middleware
+|   |       |   |-- auth.middleware.js
+|   |       |   |-- error.middleware.js
+|   |       |   |-- notFound.middleware.js
+|   |       |   `-- validate.middleware.js
+|   |       |-- models
+|   |       |   |-- budget.model.js
+|   |       |   |-- category.model.js
+|   |       |   |-- debt.model.js
+|   |       |   |-- debtPayment.model.js
+|   |       |   |-- equb.model.js
+|   |       |   |-- equbPayment.model.js
+|   |       |   |-- recurringBill.model.js
+|   |       |   |-- transaction.model.js
+|   |       |   |-- user.model.js
+|   |       |   `-- wallet.model.js
+|   |       |-- routes
+|   |       |   |-- auth.route.js
+|   |       |   |-- budgets.route.js
+|   |       |   |-- categories.route.js
+|   |       |   |-- debts.route.js
+|   |       |   |-- equb.route.js
+|   |       |   |-- export.route.js
+|   |       |   |-- health.route.js
+|   |       |   |-- index.js
+|   |       |   |-- recurringBills.route.js
+|   |       |   |-- stats.route.js
+|   |       |   |-- transactions.route.js
+|   |       |   |-- uploads.route.js
+|   |       |   `-- wallets.route.js
+|   |       |-- server.js
+|   |       |-- services
+|   |       |   |-- auth.service.js
+|   |       |   |-- budget.service.js
+|   |       |   |-- category.service.js
+|   |       |   |-- cloudinary.service.js
+|   |       |   |-- csv.service.js
+|   |       |   |-- debt.service.js
+|   |       |   |-- equb.service.js
+|   |       |   |-- recurringBill.service.js
+|   |       |   |-- stats.service.js
+|   |       |   |-- transaction.service.js
+|   |       |   `-- wallet.service.js
+|   |       |-- utils
+|   |       |   |-- asyncHandler.js
+|   |       |   |-- jwt.js
+|   |       |   |-- logger.js
+|   |       |   |-- password.js
+|   |       |   `-- response.js
+|   |       |-- validators
+|   |       |   |-- auth.validator.js
+|   |       |   |-- budget.validator.js
+|   |       |   |-- debt.validator.js
+|   |       |   |-- equb.validator.js
+|   |       |   |-- recurringBill.validator.js
+|   |       |   `-- transaction.validator.js
+|   |       `-- vercel-entry.js
+|   `-- web
+|       |-- .env.example
+|       |-- jsconfig.json
+|       |-- next.config.js
+|       |-- package.json
+|       |-- postcss.config.js
+|       |-- public
+|       |   |-- favicon.ico
+|       |   |-- fonts
+|       |   `-- manifest.json
+|       |-- src
+|       |   |-- app
+|       |   |   |-- (app)
+|       |   |   |   |-- add
+|       |   |   |   |   |-- _AddClient.jsx
+|       |   |   |   |   `-- page.jsx
+|       |   |   |   |-- debts
+|       |   |   |   |   |-- _DebtsClient.jsx
+|       |   |   |   |   `-- page.jsx
+|       |   |   |   |-- history
+|       |   |   |   |   |-- _HistoryClient.jsx
+|       |   |   |   |   `-- page.jsx
+|       |   |   |   |-- home
+|       |   |   |   |   |-- _HomeClient.jsx
+|       |   |   |   |   `-- page.jsx
+|       |   |   |   |-- layout.jsx
+|       |   |   |   |-- settings
+|       |   |   |   |   |-- _SettingsClient.jsx
+|       |   |   |   |   `-- page.jsx
+|       |   |   |   `-- stats
+|       |   |   |       |-- _StatsClient.jsx
+|       |   |   |       `-- page.jsx
+|       |   |   |-- (auth)
+|       |   |   |   |-- layout.jsx
+|       |   |   |   |-- login
+|       |   |   |   |   |-- _LoginClient.jsx
+|       |   |   |   |   `-- page.jsx
+|       |   |   |   `-- register
+|       |   |   |       |-- _RegisterClient.jsx
+|       |   |   |       `-- page.jsx
+|       |   |   |-- api
+|       |   |   |   `-- v1
+|       |   |   |       `-- [...path]
+|       |   |   |           `-- route.js
+|       |   |   |-- error.jsx
+|       |   |   |-- globals.css
+|       |   |   |-- layout.jsx
+|       |   |   |-- loading.jsx
+|       |   |   |-- not-found.jsx
+|       |   |   `-- page.jsx
+|       |   |-- components
+|       |   |   |-- debt
+|       |   |   |   |-- AddDebtForm.jsx
+|       |   |   |   `-- DebtRow.jsx
+|       |   |   |-- equb
+|       |   |   |   `-- EqubProgress.jsx
+|       |   |   |-- layout
+|       |   |   |   |-- BottomNav.jsx
+|       |   |   |   |-- Header.jsx
+|       |   |   |   |-- LangSwitcher.jsx
+|       |   |   |   |-- Sidebar.jsx
+|       |   |   |   `-- ThemeToggle.jsx
+|       |   |   |-- stats
+|       |   |   |   `-- BudgetBar.jsx
+|       |   |   |-- transaction
+|       |   |   |   |-- CategoryGrid.jsx
+|       |   |   |   |-- TransactionRow.jsx
+|       |   |   |   |-- TypeToggle.jsx
+|       |   |   |   `-- WalletPicker.jsx
+|       |   |   `-- ui
+|       |   |       |-- AmountInput.jsx
+|       |   |       |-- Button.jsx
+|       |   |       |-- Card.jsx
+|       |   |       |-- EmptyState.jsx
+|       |   |       |-- Icon.jsx
+|       |   |       |-- Input.jsx
+|       |   |       |-- Modal.jsx
+|       |   |       |-- Pill.jsx
+|       |   |       |-- Skeleton.jsx
+|       |   |       |-- Tabs.jsx
+|       |   |       |-- Toast.jsx
+|       |   |       `-- index.js
+|       |   |-- contexts
+|       |   |   |-- AuthContext.jsx
+|       |   |   |-- I18nContext.jsx
+|       |   |   |-- ThemeContext.jsx
+|       |   |   `-- ToastContext.jsx
+|       |   |-- hooks
+|       |   |   |-- useApi.js
+|       |   |   |-- useAuth.js
+|       |   |   |-- useDebounce.js
+|       |   |   |-- useI18n.js
+|       |   |   |-- useTheme.js
+|       |   |   `-- useToast.js
+|       |   |-- lib
+|       |   |   |-- api.js
+|       |   |   |-- env.js
+|       |   |   `-- utils.js
+|       |   `-- styles
+|       |       |-- components.css
+|       |       |-- responsive.css
+|       |       `-- tokens.css
+|       |-- tailwind.config.js
+|       `-- vercel.json
+|-- file-structure.txt
+|-- package-lock.json
+|-- package.json
+|-- packages
+|   `-- shared
+|       |-- index.js
+|       |-- package.json
+|       `-- src
+|           |-- config
+|           |   |-- app.js
+|           |   |-- categories.js
+|           |   |-- index.js
+|           |   |-- routes.js
+|           |   |-- theme.js
+|           |   `-- wallets.js
+|           |-- constants.js
+|           |-- formatters.js
+|           |-- i18n
+|           |   |-- index.js
+|           |   `-- locales
+|           |       |-- am
+|           |       |   |-- auth.js
+|           |       |   |-- common.js
+|           |       |   |-- debts.js
+|           |       |   |-- equb.js
+|           |       |   |-- errors.js
+|           |       |   |-- history.js
+|           |       |   |-- home.js
+|           |       |   |-- index.js
+|           |       |   |-- nav.js
+|           |       |   |-- recurringBills.js
+|           |       |   |-- settings.js
+|           |       |   |-- stats.js
+|           |       |   |-- transaction.js
+|           |       |   `-- validation.js
+|           |       `-- en
+|           |           |-- auth.js
+|           |           |-- common.js
+|           |           |-- debts.js
+|           |           |-- equb.js
+|           |           |-- errors.js
+|           |           |-- history.js
+|           |           |-- home.js
+|           |           |-- index.js
+|           |           |-- nav.js
+|           |           |-- recurringBills.js
+|           |           |-- settings.js
+|           |           |-- stats.js
+|           |           |-- transaction.js
+|           |           `-- validation.js
+|           |-- index.js
+|           `-- validators.js
+|-- route.txt
+|-- tools
+|   |-- lists
+|   `-- merge.sh
+`-- vercel.json
+
+53 directories, 217 files

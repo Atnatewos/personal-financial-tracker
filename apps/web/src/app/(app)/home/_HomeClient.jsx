@@ -3,26 +3,22 @@
  *
  * Home dashboard — total balance, wallet breakdown, quick actions, "due this
  * week" recurring-bills strip, monthly snapshot, recent 5 transactions.
- * Skeleton-loaded throughout.
+ * Cache-backed (instant on repeat visits) with background revalidation.
  */
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, Minus, ArrowLeftRight, ChevronRight, CalendarClock } from 'lucide-react';
-import { Card, Skeleton, SkeletonRow, EmptyState } from '@/components/ui';
+import { Skeleton, SkeletonRow, EmptyState } from '@/components/ui';
 import { TransactionRow } from '@/components/transaction/TransactionRow';
 import { useI18n } from '@/hooks/useI18n';
+import { useQuery } from '@/hooks/useQuery';
 import { api } from '@/lib/api';
 import { routes } from '@babi/shared/config';
 import { formatAmount, formatDate } from '@babi/shared/formatters';
 
-/**
- * Compute a friendly "due" label — "Due today", "Due in 3d", "Overdue by 2d".
- * Uses the recurring-bills i18n keys.
- */
 function dueLabel(dateStr, t) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -33,38 +29,28 @@ function dueLabel(dateStr, t) {
   return t('overdueByDays', { days: Math.abs(diffDays) });
 }
 
+const KEY_WALLETS = routes.api.wallets;
+const KEY_STATS = routes.api.stats.monthly;
+const KEY_RECENT = `${routes.api.transactions}?limit=5`;
+const KEY_BILLS = `${routes.api.recurringBills}?days=7`;
+
 export default function HomeClient() {
   const { t } = useI18n();
   const router = useRouter();
 
-  const [wallets, setWallets] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [recent, setRecent] = useState(null);
-  const [bills, setBills] = useState(null);
-  const [error, setError] = useState('');
+  const walletsQ = useQuery(KEY_WALLETS, () => api.get(KEY_WALLETS));
+  const statsQ = useQuery(KEY_STATS, () => api.get(KEY_STATS));
+  const recentQ = useQuery(KEY_RECENT, () => api.get(KEY_RECENT));
+  const billsQ = useQuery(KEY_BILLS, () => api.get(KEY_BILLS));
 
-  const load = useCallback(async () => {
-    try {
-      const [w, s, tx, b] = await Promise.all([
-        api.get(routes.api.wallets),
-        api.get(routes.api.stats.monthly),
-        api.get(`${routes.api.transactions}?limit=5`),
-        api.get(`${routes.api.recurringBills}?days=7`),
-      ]);
-      setWallets(w.data || []);
-      setStats(s.data);
-      setRecent(tx.data || []);
-      setBills(b.data || []);
-    } catch (err) {
-      setError(err.message || 'Failed to load dashboard');
-    }
-  }, []);
+  const wallets = walletsQ.data;
+  const stats = statsQ.data;
+  const recent = recentQ.data;
+  const bills = billsQ.data;
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const loading = wallets === null || stats === null || recent === null || bills === null;
+  const loading =
+    wallets === null || stats === null || recent === null || bills === null;
+  const error = walletsQ.error || statsQ.error || recentQ.error || billsQ.error;
   const totalBalance = wallets ? wallets.reduce((s, w) => s + Number(w.balance), 0) : 0;
 
   return (
@@ -164,7 +150,7 @@ export default function HomeClient() {
         </button>
       </div>
 
-      {/* Due this week — recurring bills strip */}
+      {/* Due this week */}
       {bills && bills.length > 0 ? (
         <div
           className="rounded-2xl p-3.5 border"
@@ -280,7 +266,7 @@ export default function HomeClient() {
 
       {error ? (
         <p className="text-xs text-center" style={{ color: 'var(--color-danger)' }}>
-          {error}
+          {error.message || 'Failed to load dashboard'}
         </p>
       ) : null}
     </div>

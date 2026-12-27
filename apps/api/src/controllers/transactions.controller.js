@@ -23,8 +23,19 @@ async function create(req, res) {
   ok(res, await transactionService.createTransaction(req.userId, req.body), 201);
 }
 
+async function update(req, res) {
+  ok(
+    res,
+    await transactionService.updateTransaction(
+      req.userId,
+      Number(req.params.id),
+      req.body
+    )
+  );
+}
+
 async function remove(req, res) {
   ok(res, await transactionService.deleteTransaction(req.userId, Number(req.params.id)));
 }
 
-module.exports = { list, create, remove };
+module.exports = { list, create, update, remove };
